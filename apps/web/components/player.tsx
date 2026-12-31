@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image"; import Link from "next/link"; import { useRouter } from "next/navigation"; import { useCallback, useEffect, useRef, useState } from "react"; import type Hls from "hls.js"; import { Airplay, ArrowLeft, Captions, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, SkipForward, Volume2, VolumeX } from "lucide-react"; import clsx from "clsx"; import { blockMessage } from "@/lib/limits";
-type Start = { ok: true; sessionId: string; manifest: string; resumeAt: number; maxHeight: number; intro: { start: number; end: number } | null; autoplay: boolean; kind: string } | { ok: false; reason: string };
+type Start = { ok: true; sessionId: string; manifest: string; format: "hls" | "mp4" | "webm"; resumeAt: number; maxHeight: number; intro: { start: number; end: number } | null; autoplay: boolean; kind: string } | { ok: false; reason: string };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; const post = (u: string, b: unknown, keepalive = false) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b), keepalive });
 export function Player(p: { title: string; slug: string; titleId: string; poster: string; fromStart: boolean; trailer: boolean; episode: { id: string; label: string } | null; next: { id: string; title: string } | null }) {
   const router = useRouter(), video = useRef<HTMLVideoElement>(null), box = useRef<HTMLDivElement>(null), hls = useRef<Hls | null>(null), st = useRef<Extract<Start, { ok: true }> | null>(null), hide = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -12,6 +12,7 @@ export function Player(p: { title: string; slug: string; titleId: string; poster
     let dead = false; const v = video.current!;
     (async () => {
       let s: Start; try { s = await (await post("/api/playback/start", { titleId: p.titleId, episodeId: p.episode?.id ?? null, kind: p.trailer ? "trailer" : "main" })).json(); } catch { s = { ok: false, reason: "network" }; } if (dead) return; if (!s.ok) return halt(s.reason); st.current = s; const at = p.fromStart ? 0 : s.resumeAt; const go = () => v.play().catch(() => setWait(false));
+      if (s.format !== "hls") { v.removeAttribute("crossorigin"); v.src = s.manifest; v.addEventListener("loadedmetadata", () => { v.currentTime = at; go(); }, { once: true }); v.onerror = () => halt("network"); setAir("webkitShowPlaybackTargetPicker" in v); return; }   // arquivo único: MP4 ou WebM
       const { default: H } = await import("hls.js"); if (dead) return;
       if (H.isSupported()) {
         const h = new H({ startPosition: at, capLevelToPlayerSize: true, maxBufferLength: 30 }); hls.current = h; let tries = 0;

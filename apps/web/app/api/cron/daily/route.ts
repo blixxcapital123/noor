@@ -1,9 +1,10 @@
-import { sys } from "@/lib/db"; import { env } from "@/lib/env"; import { safeEqual } from "@/lib/crypto";
+import { sys } from "@/lib/db"; import { env } from "@/lib/env"; import { safeEqual } from "@/lib/crypto"; import { checkItems } from "@/lib/importer/service";
 /** Agendar 1x/dia com `Authorization: Bearer $CRON_SECRET`: alertas de licença, ciclo de assinaturas, relatórios semanais e limpeza. */
 export async function GET(req: Request) {
   if (!safeEqual(Buffer.from(req.headers.get("authorization") ?? ""), Buffer.from("Bearer " + env().CRON_SECRET))) return new Response("não autorizado", { status: 401 }); const sql = sys();
   const [{ n: alerts }] = await sql`select generate_license_alerts() n`; const canceled = await sql`update subscriptions set status = 'canceled' where cancel_at_period_end and current_period_end < now() and status in ('active','trialing') returning 1`; const trials = await sql`update subscriptions set status = 'expired' where status = 'trialing' and current_period_end < now() returning 1`; const due = await sql`update subscriptions set status = 'past_due' where status = 'active' and current_period_end < now() returning 1`;
   await sql`update titles set status = 'unpublished' where status = 'published' and unpublish_at <= now()`; await sql`delete from rate_limits where hits >= 0 and bucket < extract(epoch from now() - interval '2 days') / 3600`;
   const reports = await sql`insert into notifications (household_id, audience, kind, title, body, dedupe_key) select h.id, 'household', 'weekly_report', 'Resumo da semana', string_agg(p.name || ': ' || coalesce(t.m, 0) || ' min', ' · ' order by p.name), 'week:' || h.id || ':' || to_char(now(), 'IYYY-IW') from households h join profiles p on p.household_id = h.id left join lateral (select sum(seconds) / 60 m from screen_time s where s.profile_id = p.id and s.day > current_date - 7) t on true where h.weekly_report group by h.id on conflict (dedupe_key) do nothing returning 1`;
-  return Response.json({ alerts, canceled: canceled.length, trialsExpired: trials.length, pastDue: due.length, reports: reports.length });
+  const stale = await sql`select id from import_items where status = 'published' and (link_checked_at is null or link_checked_at < now() - interval '20 hours') order by link_checked_at nulls first limit 40`; const links = await checkItems(stale.map((r) => r.id));
+  return Response.json({ alerts, links, canceled: canceled.length, trialsExpired: trials.length, pastDue: due.length, reports: reports.length });
 }

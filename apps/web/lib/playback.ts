@@ -1,4 +1,4 @@
-import "server-only"; import { sys } from "./db"; import { videoProvider } from "./video"; import { localClock, timeBlock } from "./limits"; import { subscriptionGrantsAccess } from "./viewer";
+import "server-only"; import { sys } from "./db"; import { videoProvider } from "./video"; import { localClock, timeBlock } from "./limits"; import { subscriptionGrantsAccess } from "./viewer"; import { allowedUrl } from "./importer/hosts";
 export type PlayInput = { householdId: string; profileId: string; deviceId: string; titleId: string; episodeId: string | null; country: string; device: string; kind?: "main" | "trailer"; guest?: boolean };
 const LIVE = "45 seconds";
 async function timeRules(profileId: string) {
@@ -15,6 +15,9 @@ export async function startPlayback(i: PlayInput) {
   const drm = a ? videoProvider(a.provider).drm && a.drm : false;
   const [lic] = await sql`select title_block_reason(${i.titleId}, ${i.country}, ${i.device}, ${drm}) reason, active_contract(${i.titleId}, ${i.country}, ${i.device}, ${drm}) contract, title_allowed_for_profile(${i.titleId}, ${i.profileId}) allowed`;
   if (lic.reason) return deny(lic.reason); if (!lic.allowed) return deny("parental"); if (!a || a.status !== "ready") return deny("no_video");
+  if (a.provider === "external") {   // cada episódio importado responde pela própria licença, não pela da série
+    if (!allowedUrl(a.provider_asset_id)) return deny("no_video"); const [x] = await sql`select contract_block_reason(c, ${i.country}, ${i.device}, 'svod', false) reason from import_items m join licensing_contracts c on c.id = m.contract_id where m.title_id = ${i.titleId} and m.episode_id is not distinct from ${i.episodeId} and m.status = 'published'`; if (!x) return deny("no_license"); if (x.reason) return deny(x.reason);
+  }
   const t = await timeRules(i.profileId); if (t.block) return deny(t.block); if (t.r.bedtime_mode && !a.tags.includes("hora de dormir")) return deny("bedtime");
   const session = await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtextextended(${i.householdId}, 0))`;   // evita corrida no limite de telas
@@ -24,7 +27,7 @@ export async function startPlayback(i: PlayInput) {
   });
   if (!session) return deny("too_many_streams");
   const [h] = await sql`select position_s, completed from watch_history where profile_id = ${i.profileId} and title_id = ${i.titleId} and episode_id is not distinct from ${i.episodeId}`;
-  return { ok: true as const, sessionId: session, manifest: await videoProvider(a.provider).manifest(a.provider_asset_id, session, a.duration_s), resumeAt: kind === "main" && !i.guest && h && !h.completed ? Number(h.position_s) : 0, maxHeight: Math.min(sub.max_height, a.max_height), intro: a.intro_end_s ? { start: a.intro_start_s ?? 0, end: a.intro_end_s } : null, autoplay: t.r.autoplay && !t.r.bedtime_mode, kind };
+  return { ok: true as const, sessionId: session, manifest: await videoProvider(a.provider).manifest(a.provider_asset_id, session, a.duration_s), format: a.format as "hls" | "mp4" | "webm", resumeAt: kind === "main" && !i.guest && h && !h.completed ? Number(h.position_s) : 0, maxHeight: Math.min(sub.max_height, a.max_height), intro: a.intro_end_s ? { start: a.intro_start_s ?? 0, end: a.intro_end_s } : null, autoplay: t.r.autoplay && !t.r.bedtime_mode, kind };
 }
 export async function beat(i: { householdId: string; profileId: string; sessionId: string; position: number; duration: number; playing: boolean; ended?: boolean; country: string; guest?: boolean }) {
   const sql = sys();

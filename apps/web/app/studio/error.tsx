@@ -1,0 +1,1 @@
+"use client"; export default function E({ reset }: { reset: () => void }) { return <div className="panel max-w-lg"><h1 className="text-2xl">Não foi possível carregar</h1><p className="mt-2">O servidor não respondeu como esperado.</p><button onClick={reset} className="b1 mt-4">Tentar de novo</button></div>; }

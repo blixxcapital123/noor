@@ -1,0 +1,3 @@
+import { z } from "zod"; import { apiProfile, fail } from "@/lib/api"; import { beat } from "@/lib/playback"; import { requestContext } from "@/lib/viewer";
+const n = z.number().finite().min(0).max(86400); const In = z.object({ sessionId: z.string().uuid(), position: n, duration: n, playing: z.boolean(), ended: z.boolean().optional() });
+export async function POST(req: Request) { const p = await apiProfile(req); if (p instanceof Response) return p; const r = In.safeParse(await req.json().catch(() => null)); if (!r.success) return fail(400, "invalid"); return Response.json(await beat({ ...r.data, householdId: p.viewer.householdId, profileId: p.profile.id, country: (await requestContext()).country })); }

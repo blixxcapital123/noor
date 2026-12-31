@@ -1,0 +1,2 @@
+import { searchTitles, visibleTitles } from "@/lib/catalog"; import { SearchBox } from "@/components/search-box"; export const metadata = { title: "Busca" };
+export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string }> }) { const q = (await searchParams).q ?? ""; const { titles } = await visibleTitles(); return <SearchBox initialQ={q} initial={q ? await searchTitles(q) : titles} all={titles} />; }

@@ -1,0 +1,2 @@
+import { World } from "@/components/cards"; import { homeData } from "@/lib/catalog"; export const metadata = { title: "Universos" };
+export default async function Page() { const { universes } = await homeData(); return (<><div className="wrap pt-10 pb-6"><h1 className="text-4xl sm:text-5xl">Explore novos mundos</h1><p className="mt-2 text-lg text-mist">Escolha um lugar e veja quem mora lá.</p></div><ul className="wrap grid grid-cols-2 gap-4 lg:grid-cols-4">{universes.map((u) => <li key={u.id}><World u={u} big /></li>)}</ul></>); }

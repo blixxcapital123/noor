@@ -1,0 +1,3 @@
+import { StudioNav } from "@/components/studio-nav"; import { requireStaff } from "@/lib/viewer"; export const metadata = { title: { default: "Studio", template: "%s · NOOR Studio" } }; export const dynamic = "force-dynamic";
+const R: Record<string, string> = { admin: "Administração", editor: "Editorial", legal: "Jurídico", commercial: "Comercial", finance: "Financeiro", support: "Suporte" };
+export default async function L({ children }: { children: React.ReactNode }) { const v = await requireStaff(); return <div className="studio min-h-dvh bg-paper text-ink lg:flex"><StudioNav who={`${v.name ?? v.email} · ${R[v.role]}`} /><main id="conteudo" className="min-w-0 flex-1 px-4 py-6 sm:px-8">{children}</main></div>; }

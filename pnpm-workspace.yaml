@@ -1,0 +1,2 @@
+packages: ["apps/*", "services/*"]
+onlyBuiltDependencies: ["sharp", "esbuild", "unrs-resolver"]

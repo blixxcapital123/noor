@@ -1,0 +1,2 @@
+import { ActionForm } from "@/components/form"; import { ProfileFields } from "@/components/avatar-picker"; import { sys } from "@/lib/db"; import { upsertProfile } from "@/app/actions";
+export default async function Page() { const avatars = await sys()`select id, name, image_url from avatars order by position`; return (<><h1 className="text-3xl">Novo perfil</h1><div className="mt-5 max-w-xl rounded-2xl bg-night p-6 text-white"><ActionForm action={upsertProfile} submit="Criar perfil"><ProfileFields avatars={avatars as never} /></ActionForm></div></>); }

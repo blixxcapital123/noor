@@ -1,0 +1,2 @@
+import { applyEvent, gateway } from "@/lib/payments";
+export async function POST(req: Request, { params }: { params: Promise<{ gateway: string }> }) { const g = gateway((await params).gateway); if (!g) return new Response(null, { status: 404 }); const e = g.parseWebhook(await req.text(), req.headers.get("x-signature")); if (!e) return new Response("assinatura inválida", { status: 401 }); return Response.json({ applied: await applyEvent(g.id, e) }); }

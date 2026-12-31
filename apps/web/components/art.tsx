@@ -10,7 +10,7 @@ export function TitleArt({ title, src, poster, sizes, priority }: { title: strin
 }
 export function Clouds({ className }: { className?: string }) {
   const c = (x: number, r: number) => <circle key={x} cx={x} cy={100} r={r} />;
-  return (<svg aria-hidden viewBox="0 0 1600 100" preserveAspectRatio="xMidYMax slice" className={clsx("pointer-events-none block h-24 w-full", className)}><g fill="#7d6cd9">{[[0, 78], [95, 60], [1130, 34], [1210, 52], [1300, 62], [1400, 50], [1490, 74], [1590, 92]].map(([x, r]) => c(x, r))}</g><g fill="#a094ee">{[[20, 46], [130, 34], [1250, 28], [1350, 36], [1450, 40], [1560, 60]].map(([x, r]) => c(x, r))}</g></svg>);
+  return (<svg aria-hidden viewBox="0 0 1600 100" preserveAspectRatio="xMidYMax slice" className={clsx("pointer-events-none block h-24 w-full", className)}><g className="drift" fill="#7d6cd9">{[[0, 78], [95, 60], [1130, 34], [1210, 52], [1300, 62], [1400, 50], [1490, 74], [1590, 92]].map(([x, r]) => c(x, r))}</g><g className="drift slow" fill="#a094ee">{[[20, 46], [130, 34], [1250, 28], [1350, 36], [1450, 40], [1560, 60]].map(([x, r]) => c(x, r))}</g></svg>);
 }
 export function RatingBadge({ r }: { r: number }) { const bg = r === 0 ? "#0ea64b" : r <= 10 ? "#1b87d8" : r <= 12 ? "#e8b90c" : "#ef7d16"; return <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md text-sm font-black text-white" style={{ background: bg }}>{r || "L"}</span>; }
 export function Empty({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {

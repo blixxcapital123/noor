@@ -1,0 +1,3 @@
+const AT = [[6, 14, 16], [31, 9, 12], [44, 22, 18], [52, 60, 11], [63, 12, 14], [74, 30, 11], [86, 16, 19], [93, 48, 13], [38, 74, 12]];
+/** Estrelinhas que piscam sobre o banner. */
+export function Stars() { return (<div aria-hidden className="pointer-events-none absolute inset-0 -z-10">{AT.map(([x, y, s], i) => <svg key={i} viewBox="0 0 24 24" className="star absolute" style={{ left: `${x}%`, top: `${y}%`, width: s, animationDelay: `${-i * 0.7}s` }}><path d="M12 0c1.6 7.2 4.8 10.4 12 12-7.200 1.600-10.400 4.800-12 12-1.600-7.200-4.800-10.400-12-12C7.200 10.400 10.400 7.200 12 0Z" fill="#ffd34e" /></svg>)}</div>); }

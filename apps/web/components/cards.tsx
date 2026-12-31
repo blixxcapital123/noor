@@ -6,7 +6,7 @@ export function Shelf({ s }: { s: ShelfData }) {
 /** Cartão de mundo em tom pastel, com o personagem saindo da névoa colorida. */
 export function World({ u, big }: { u: Universe; big?: boolean }) {
   return (<Link href={`/universos/${u.slug}`} className="card relative block aspect-[1.5/1] overflow-hidden rounded-2xl text-ink" style={{ background: u.color }}>
-    <span className="absolute inset-x-0 top-0 h-[76%] [mask-image:linear-gradient(#000_62%,transparent_98%)]"><Image src={u.image_url} alt="" fill sizes={big ? "(min-width:1024px) 25vw, 50vw" : "320px"} className="object-cover object-[50%_72%]" /></span>
+    <span className="absolute inset-x-0 top-0 h-[76%] [mask-image:linear-gradient(#000_62%,transparent_98%)]"><Image src={u.image_url} alt="" fill sizes={big ? "(min-width:1024px) 25vw, 50vw" : "320px"} className="bob object-cover object-[50%_72%]" /></span>
     <span className="absolute inset-x-0 bottom-0 px-2 pb-2.5 text-center"><strong className={`font-display block leading-tight font-semibold ${big ? "text-xl sm:text-2xl" : "text-[1.2rem]"}`}>{u.name}</strong><span className="block text-sm leading-tight font-bold">{u.description}</span></span></Link>);
 }
 export function Worlds({ items }: { items: Universe[] }) { return (<section className="relative z-10 -mt-3"><h2 className="wrap text-2xl sm:text-[1.75rem]"><Link href="/universos">Explore novos mundos</Link></h2><Rail label="Explore novos mundos">{items.map((u) => <li key={u.id} className="w-56 shrink-0 snap-start"><World u={u} /></li>)}</Rail></section>); }

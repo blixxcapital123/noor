@@ -24,7 +24,7 @@ export async function requestContext() {
 export async function registerDevice(userId: string) {
   const ua = (await headers()).get("user-agent") ?? "";
   const [d] = await sys()`insert into devices (household_id, name, type) select household_id, ${deviceName(ua)}, ${deviceType(ua)} from users where id = ${userId} returning id`;
-  await setSigned("noor_d", { did: d.id, uid: userId }, 60 * 60 * 24 * 180);
+  await setSigned("noor_d", { did: d.id, uid: userId }, 60 * 60 * 24 * 180); return d.id as string;
 }
 export const getViewer = cache(async () => {
   const uid = await auth().currentUserId(); if (!uid) return null;
@@ -36,15 +36,25 @@ export const getViewer = cache(async () => {
     const profiles = await tx<Profile[]>`select p.id, p.name, p.kind, p.avatar_id, a.image_url from profiles p join avatars a on a.id = p.avatar_id where p.household_id = ${u.household_id} order by p.kind = 'guardian', p.created_at`;
     return { userId: uid, email: u.email as string, name: u.full_name as string | null, role: u.role as Role, householdId: u.household_id as string, deviceId: dev && !dev.revoked_at ? (dev.id as string) : null, sub: sub ?? null, profiles: [...profiles] };
   });
-  return row?.deviceId ? { ...row, deviceId: row.deviceId } : null;   // dispositivo revogado = desconectado
+  return row?.deviceId ? { ...row, deviceId: row.deviceId, guest: false } : null;   // dispositivo revogado = desconectado
 });
 export type Viewer = NonNullable<Awaited<ReturnType<typeof getViewer>>>;
+/** Visitante da demonstração hospedada (DEMO_HOSTED=1): navega e assiste sem conta. Só `requireProfile` e as rotas de reprodução o aceitam; área dos pais, listas, contas e Studio continuam exigindo login. */
+export const guestMode = () => env().DEMO_HOSTED === "1";
+export const getGuest = cache(async (): Promise<Viewer | null> => {
+  if (!guestMode()) return null; const sql = sys();
+  const [u] = await sql`select id, email, full_name, role, household_id from users where email = 'visitante@noor.local' and is_demo and role = 'customer'`; if (!u) return null;
+  const [sub] = await sql<Sub[]>`select s.id, s.status, s.current_period_end, s.interval, s.cancel_at_period_end, s.is_demo, s.plan_id, p.slug plan_slug, p.name plan_name, p.max_streams, p.max_profiles, p.max_height, p.price_month_cents, p.price_year_cents from subscriptions s join plans p on p.id = s.plan_id where s.household_id = ${u.household_id}`;
+  const profiles = await sql<Profile[]>`select p.id, p.name, p.kind, p.avatar_id, a.image_url from profiles p join avatars a on a.id = p.avatar_id where p.household_id = ${u.household_id}`; const d = await getSigned("noor_d");
+  return { userId: u.id, email: u.email, name: u.full_name, role: u.role, householdId: u.household_id, deviceId: d?.uid === u.id ? d!.did : "", sub: sub ?? null, profiles: [...profiles], guest: true };
+});
 export async function requireViewer(): Promise<Viewer> { return (await getViewer()) ?? redirect("/entrar"); }
 export const guardianUnlocked = async (v: Viewer) => (await getSigned("noor_g"))?.hid === v.householdId;
 export async function currentProfile(v: Viewer) { const p = await getSigned("noor_p"); return v.profiles.find((x) => x.id === p?.pid) ?? null; }
 /** Assinante com perfil escolhido e acesso ativo */
 export async function requireProfile() {
-  const viewer = await requireViewer(); if (!subscriptionGrantsAccess(viewer.sub)) redirect("/responsaveis/assinatura?motivo=acesso");
+  const real = await getViewer(), guest = real ? null : await getGuest(); if (guest?.profiles[0]) return { viewer: guest, profile: guest.profiles[0] };
+  const viewer = real ?? redirect("/entrar"); if (!subscriptionGrantsAccess(viewer.sub)) redirect("/responsaveis/assinatura?motivo=acesso");
   return { viewer, profile: (await currentProfile(viewer)) ?? redirect("/perfis") };
 }
 export async function requireGuardian(back = "/responsaveis") { const v = await requireViewer(); if (!(await guardianUnlocked(v))) redirect(`/pin?volta=${encodeURIComponent(back)}`); return v; }

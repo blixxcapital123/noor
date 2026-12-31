@@ -5,6 +5,7 @@ const schema = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"), AUTH_PROVIDER: z.enum(["local", "supabase"]).default("local"),
   VIDEO_PROVIDER: z.enum(["local", "mux"]).default("local"), VIDEO_ORIGIN_URL: z.union([z.literal("self"), z.string().url()]).default("http://localhost:4000"),
   MUX_SIGNING_KEY_ID: z.string().optional(), MUX_SIGNING_PRIVATE_KEY: z.string().optional(),
+  DEMO_HOSTED: z.enum(["0", "1"]).default("0"),
   GEO_HEADER: z.string().optional(), DEFAULT_COUNTRY: z.string().length(2).default("BR"), PAYMENT_GATEWAY: z.enum(["demo"]).default("demo"), UPLOAD_DIR: z.string().default("./uploads"),
 });
 let cached: z.infer<typeof schema> | undefined;

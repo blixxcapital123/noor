@@ -1,5 +1,5 @@
 import "server-only"; import { sys } from "./db"; import { videoProvider } from "./video"; import { localClock, timeBlock } from "./limits"; import { subscriptionGrantsAccess } from "./viewer";
-export type PlayInput = { householdId: string; profileId: string; deviceId: string; titleId: string; episodeId: string | null; country: string; device: string; kind?: "main" | "trailer" };
+export type PlayInput = { householdId: string; profileId: string; deviceId: string; titleId: string; episodeId: string | null; country: string; device: string; kind?: "main" | "trailer"; guest?: boolean };
 const LIVE = "45 seconds";
 async function timeRules(profileId: string) {
   const [r] = await sys()`select pc.daily_limit_min, pc.allowed_from, pc.allowed_to, pc.bedtime_mode, coalesce(pc.autoplay, true) autoplay, h.timezone from profiles p join households h on h.id = p.household_id left join parental_controls pc on pc.profile_id = p.id where p.id = ${profileId}`;
@@ -24,15 +24,15 @@ export async function startPlayback(i: PlayInput) {
   });
   if (!session) return deny("too_many_streams");
   const [h] = await sql`select position_s, completed from watch_history where profile_id = ${i.profileId} and title_id = ${i.titleId} and episode_id is not distinct from ${i.episodeId}`;
-  return { ok: true as const, sessionId: session, manifest: await videoProvider(a.provider).manifest(a.provider_asset_id, session, a.duration_s), resumeAt: kind === "main" && h && !h.completed ? Number(h.position_s) : 0, maxHeight: Math.min(sub.max_height, a.max_height), intro: a.intro_end_s ? { start: a.intro_start_s ?? 0, end: a.intro_end_s } : null, autoplay: t.r.autoplay && !t.r.bedtime_mode, kind };
+  return { ok: true as const, sessionId: session, manifest: await videoProvider(a.provider).manifest(a.provider_asset_id, session, a.duration_s), resumeAt: kind === "main" && !i.guest && h && !h.completed ? Number(h.position_s) : 0, maxHeight: Math.min(sub.max_height, a.max_height), intro: a.intro_end_s ? { start: a.intro_start_s ?? 0, end: a.intro_end_s } : null, autoplay: t.r.autoplay && !t.r.bedtime_mode, kind };
 }
-export async function beat(i: { householdId: string; profileId: string; sessionId: string; position: number; duration: number; playing: boolean; ended?: boolean; country: string }) {
+export async function beat(i: { householdId: string; profileId: string; sessionId: string; position: number; duration: number; playing: boolean; ended?: boolean; country: string; guest?: boolean }) {
   const sql = sys();
   const [s] = await sql`select s.*, d.revoked_at, extract(epoch from now() - s.last_beat_at)::float gap, sb.status, sb.current_period_end from playback_sessions s left join devices d on d.id = s.device_id join subscriptions sb on sb.household_id = s.household_id where s.id = ${i.sessionId} and s.household_id = ${i.householdId} and s.profile_id = ${i.profileId}`;
   if (!s) return { ok: false, reason: "remote_end" }; if (s.ended_at) return { ok: false, reason: s.end_reason === "replaced" ? "remote_end" : s.end_reason ?? "remote_end" };
   const delta = i.playing || i.ended ? Math.round(Math.min(s.gap, 25)) : 0, t = await timeRules(i.profileId);   // o tempo é medido pelo servidor, não informado pelo cliente
   if (delta) await sql`insert into screen_time (profile_id, day, seconds) values (${i.profileId}, ${t.clock.day}, ${delta}) on conflict (profile_id, day) do update set seconds = screen_time.seconds + excluded.seconds`;
-  if (s.contract_id) { const done = !!i.ended || (i.duration > 0 && i.position / i.duration > 0.95); await sql`insert into watch_history (profile_id, title_id, episode_id, position_s, duration_s, completed) values (${i.profileId}, ${s.title_id}, ${s.episode_id}, ${i.position}, ${i.duration}, ${done}) on conflict (profile_id, title_id, episode_id) do update set position_s = excluded.position_s, duration_s = excluded.duration_s, completed = excluded.completed, updated_at = now()`; }
+  if (s.contract_id && !i.guest) { const done = !!i.ended || (i.duration > 0 && i.position / i.duration > 0.95); await sql`insert into watch_history (profile_id, title_id, episode_id, position_s, duration_s, completed) values (${i.profileId}, ${s.title_id}, ${s.episode_id}, ${i.position}, ${i.duration}, ${done}) on conflict (profile_id, title_id, episode_id) do update set position_s = excluded.position_s, duration_s = excluded.duration_s, completed = excluded.completed, updated_at = now()`; }
   const reason = s.revoked_at ? "device_revoked" : !subscriptionGrantsAccess(s as never) ? "subscription" : (await timeRules(i.profileId)).block;
   await sql`update playback_sessions set last_beat_at = now(), watched_s = watched_s + ${delta}, ended_at = case when ${!!i.ended || !!reason} then now() end, end_reason = ${reason ?? (i.ended ? "ended" : null)} where id = ${i.sessionId}`;
   return reason ? { ok: false, reason } : { ok: true };

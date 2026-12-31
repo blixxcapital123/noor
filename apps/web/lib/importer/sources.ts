@@ -1,6 +1,6 @@
 import "server-only"; import { z } from "zod"; import { getJson, NetError } from "./net"; import { readLicence, type Licence } from "./licence"; import { BLENDER, TESTS } from "./curated";
 export type Format = "mp4" | "webm" | "hls"; export type Source = "archive" | "commons" | "blender" | "test" | "manual";
-export type Candidate = { source: Source; externalId: string; sourceUrl: string; title: string; synopsis: string; author: string | null; year: number | null; durationS: number; language: string | null; coverUrl: string | null; videoUrl: string | null; format: Format | null; height: number | null; licence: Licence; evidence: string | null; attribution: string | null; note?: string; kind?: "movie" | "cartoon" | "series"; series?: { title: string; season: number; episode: number }; isDemo?: boolean };
+export type Candidate = { source: Source; externalId: string; sourceUrl: string; title: string; synopsis: string; author: string | null; year: number | null; durationS: number; language: string | null; coverUrl: string | null; videoUrl: string | null; format: Format | null; height: number | null; licence: Licence; evidence: string | null; attribution: string | null; note?: string; kind?: "movie" | "cartoon" | "series"; originalTitle?: string; series?: { title: string; season: number; episode: number }; isDemo?: boolean };
 export type Page = { items: Candidate[]; total: number };
 export const PER = 24;
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " ", "#39": "'", apos: "'" };

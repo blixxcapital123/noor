@@ -1,10 +1,10 @@
-import "server-only"; import { guestMode, requireProfile } from "./viewer";
+import "server-only"; import { guestMode, requireProfile } from "./viewer"; import { openFilms } from "./acervo";
 /**
  * Vitrine ilustrativa da demonstração hospedada (DEMO_HOSTED=1). NÃO faz parte do catálogo licenciado da NOOR:
  * são vídeos dos canais oficiais no YouTube, exibidos pelo player do próprio YouTube, com a miniatura servida por ele.
  * Nada é copiado. Canal e permissão de incorporação de cada item foram conferidos pelo oEmbed do YouTube em 31/12/2026.
  */
-export type External = { id: string; title: string; label: string; channel: string; kind: "movie" | "cartoon" | "series"; classic?: boolean };
+export type External = { id: string; title: string; label: string; channel: string; kind: "movie" | "cartoon" | "series"; classic?: boolean; href?: string; img?: string; shelf?: string };
 const D = "Walt Disney Studios BR", U = "Universal Pictures Brasil", P = "Paramount Brasil", S = "Sony Pictures Brasil", M = "Turma da Mônica", W = "WB Kids Brasil", T = "Trailer oficial";
 const film = (id: string, title: string, channel: string, label = T): External => ({ id, title, label, channel, kind: "movie" });
 const show = (id: string, title: string, label: string, channel: string, kind: "cartoon" | "series", classic = false): External => ({ id, title, label, channel, kind, classic });
@@ -15,4 +15,4 @@ export const KIDS: External[] = [show("ExJ5_C2SHMg", "Bluey", "Episódio", "Disn
 export const ALL: External[] = [...FILMS, ...FULL, ...CLASSICS, ...KIDS];
 /** Só na demonstração e só para visitante ou perfil de responsável: a curadoria e a classificação da NOOR não passaram por estes vídeos. */
 export async function externalAllowed() { if (!guestMode()) return false; const { viewer, profile } = await requireProfile(); return viewer.guest || profile.kind === "guardian"; }
-export const externals = async (f: (x: External) => boolean = () => true) => (await externalAllowed()) ? ALL.filter(f) : [];
+export const externals = async (f: (x: External) => boolean = () => true) => (await externalAllowed()) ? [...(await openFilms()), ...ALL].filter(f) : [];
